@@ -99,8 +99,8 @@ Until you've confirmed the update, GitHub's own remediation guidance is worth fo
 
 One month later, v2.97.0 fixed a different class of problem entirely: four terminal escape-sequence injection bugs across seven commands, including `gh api` and `gh pr diff`, tracked as a separate advisory. That release doesn't touch the Jupyter URL path this post covers. See [gh CLI 2.97.0 Fixes 4 Terminal Injection Bugs](/dev-tools/gh-cli-2-97-0-terminal-injection-fixes/) for what it changed and whether it affects commands you actually run.
 
-Both fixes are part of the same wave covered in [GitHub CLI's 2026 agent-era expansion](/dev-tools/github-cli-2026-agent-era-expansion), which walks through everything `gh` shipped between April and July 2026, new commands and security fixes together.
+Both fixes are part of the same wave covered in [GitHub CLI's 2026 agent-era expansion](/dev-tools/github-cli-2026-agent-era-expansion/), which walks through everything `gh` shipped between April and July 2026, new commands and security fixes together.
 
 Update now if you haven't. This isn't a theoretical hardening measure; it's a patched remote-code-execution path with a CVE and a working exploit chain, and the fix costs you one package-manager command. Skip `gh codespace jupyter` against any Codespace you don't fully trust until `gh --version` reports v2.96.0 or later.
 
-Browse more coverage like this in the [Dev Tools](/dev-tools) archive.
+Browse more coverage like this in the [Dev Tools](/dev-tools/) archive.

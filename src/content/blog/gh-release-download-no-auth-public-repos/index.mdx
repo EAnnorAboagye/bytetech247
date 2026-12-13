@@ -101,8 +101,8 @@ One caveat worth keeping in mind: dropping the token doesn't remove every reason
 
 [v2.96.0](https://github.com/cli/cli/releases/tag/v2.96.0) wasn't a single-change release. The same version fixed a real remote-code-execution path in `gh codespace jupyter`, where a malicious Codespace could hand the CLI a `vscode://` URL and get command execution on the victim's machine after one click-through. That fix is unrelated to the auth-gate change here and covered on its own in [Update gh CLI Now: Codespace Jupyter RCE Fixed](/dev-tools/gh-cli-codespace-jupyter-rce-fixed/).
 
-Both changes, along with the rest of `gh`'s 2026 expansion into agent-skill management and Discussions support, are covered in [GitHub CLI's 2026 agent-era expansion](/dev-tools/github-cli-2026-agent-era-expansion), the hub this post is part of.
+Both changes, along with the rest of `gh`'s 2026 expansion into agent-skill management and Discussions support, are covered in [GitHub CLI's 2026 agent-era expansion](/dev-tools/github-cli-2026-agent-era-expansion/), the hub this post is part of.
 
 Drop the token from any CI step that only downloads a public release asset; it's dead weight now, not a requirement. Keep it anywhere the repo is private, or where the same job leans on the API enough that the rate-limit gap actually matters.
 
-Browse more coverage like this in the [Dev Tools](/dev-tools) archive.
+Browse more coverage like this in the [Dev Tools](/dev-tools/) archive.

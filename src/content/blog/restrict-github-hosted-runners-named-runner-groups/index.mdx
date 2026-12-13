@@ -91,7 +91,7 @@ jobs:
 
 ## Pair this with layered custom runner images
 
-Runner groups control who can use a runner. A separate June 2026 release, [layering custom GitHub Actions runner images](/dev-tools/github-actions-layered-custom-runner-images), controls what's already installed on the machine that runner boots from. An org adopting one is a natural candidate for the other: once workflows are already routed through named groups instead of standard labels, pointing a group at a custom image built specifically for it is a small additional step, and the two changes solve genuinely different problems that tend to show up on the same team's roadmap together.
+Runner groups control who can use a runner. A separate June 2026 release, [layering custom GitHub Actions runner images](/dev-tools/github-actions-layered-custom-runner-images/), controls what's already installed on the machine that runner boots from. An org adopting one is a natural candidate for the other: once workflows are already routed through named groups instead of standard labels, pointing a group at a custom image built specifically for it is a small additional step, and the two changes solve genuinely different problems that tend to show up on the same team's roadmap together.
 
 ## Does this affect this site's own workflows?
 
@@ -99,4 +99,4 @@ No, and it's worth being direct about that rather than stretching for a first-pe
 
 ## Confirmed version
 
-Sourced from [GitHub's changelog entry on hosted-runner controls](https://github.blog/changelog/2026-06-25-more-control-over-your-github-hosted-runners/), published 2026-06-25, and corroborated against GitHub's [runner groups documentation](https://docs.github.com/en/actions/concepts/runners/runner-groups) and [choosing the runner for a job](https://docs.github.com/actions/using-jobs/choosing-the-runner-for-a-job) reference for the `group`/`labels` `runs-on` syntax. Browse more posts like this in the [Dev Tools](/dev-tools) archive.
+Sourced from [GitHub's changelog entry on hosted-runner controls](https://github.blog/changelog/2026-06-25-more-control-over-your-github-hosted-runners/), published 2026-06-25, and corroborated against GitHub's [runner groups documentation](https://docs.github.com/en/actions/concepts/runners/runner-groups) and [choosing the runner for a job](https://docs.github.com/actions/using-jobs/choosing-the-runner-for-a-job) reference for the `group`/`labels` `runs-on` syntax. Browse more posts like this in the [Dev Tools](/dev-tools/) archive.
