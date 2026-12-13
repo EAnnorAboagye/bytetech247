@@ -96,6 +96,25 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
 
+      # Catches the failure mode where wrangler deploy succeeds but the
+      # public hostname has no DNS / Domains & Routes binding
+      # (workers_dev=false, so there is no *.workers.dev fallback). See
+      # docs/cloudflare-dns.md.
+      - name: Verify live site health
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5 6; do
+            if body="$(curl -fsS --max-time 20 https://bytetech247.com/api/health 2>/dev/null)" \
+              && echo "$body" | grep -q '"ok":true'; then
+              echo "Live health check passed: $body"
+              exit 0
+            fi
+            echo "Attempt $i/6 failed; waiting for DNS/edge…"
+            sleep 10
+          done
+          echo "::error::https://bytetech247.com/api/health did not return ok=true. Worker may be deployed, but the custom domain is not resolving. Follow docs/cloudflare-dns.md."
+          exit 1
+
       - name: Submit URLs to IndexNow
         run: node scripts/submit-indexnow.mjs
 

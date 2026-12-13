@@ -42,7 +42,7 @@ The changelog entry, from `cloudflare/workers-sdk`'s `packages/wrangler/CHANGELO
 
 ## Why this matters for this site's own pipeline
 
-This site deploys through a GitHub Actions workflow, not Cloudflare's built-in Git integration (the tradeoffs between the two are covered in [Cloudflare Workers Deploys: Built-In Git vs. GitHub Actions](/data-automation/automate-static-site-deploys-github-actions-cloudflare-workers)). A first-time deploy of a brand-new Worker through that exact kind of pipeline is precisely the scenario this change targets: a non-interactive runner with no terminal attached for a human to answer a naming prompt.
+This site deploys through a GitHub Actions workflow, not Cloudflare's built-in Git integration (the tradeoffs between the two are covered in [Cloudflare Workers Deploys: Built-In Git vs. GitHub Actions](/data-automation/automate-static-site-deploys-github-actions-cloudflare-workers/)). A first-time deploy of a brand-new Worker through that exact kind of pipeline is precisely the scenario this change targets: a non-interactive runner with no terminal attached for a human to answer a naming prompt.
 
 <Callout type="tip" title="Existing Workers are unaffected">
   This only matters on a Worker's first deploy, the one time the naming prompt
@@ -53,4 +53,4 @@ This site deploys through a GitHub Actions workflow, not Cloudflare's built-in G
 
 ## Confirmed version
 
-Sourced from `cloudflare/workers-sdk`'s `packages/wrangler/CHANGELOG.md`, `wrangler@4.116.0`, released 2026-07-30. The exact non-interactive detection heuristic wasn't independently reproduced here since it requires a genuinely fresh Worker name and a non-TTY environment to trigger the old behavior for comparison; the changelog entry is the primary source. Browse more posts like this in the [Dev Tools](/dev-tools) archive.
+Sourced from `cloudflare/workers-sdk`'s `packages/wrangler/CHANGELOG.md`, `wrangler@4.116.0`, released 2026-07-30. The exact non-interactive detection heuristic wasn't independently reproduced here since it requires a genuinely fresh Worker name and a non-TTY environment to trigger the old behavior for comparison; the changelog entry is the primary source. Browse more posts like this in the [Dev Tools](/dev-tools/) archive.

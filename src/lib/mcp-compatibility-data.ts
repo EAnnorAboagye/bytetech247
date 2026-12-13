@@ -33,16 +33,7 @@
 // llm-pricing-math.ts — so the classification logic is unit-testable
 // without a live network call.
 
-import { MCP_CHECK_FREE_MODE } from "../config";
-
-// Referenced by the two recommendation strings below, which are the only
-// place in this "pure" module that needs to know about pricing at all —
-// they get echoed verbatim into the JSON result and the exported Markdown
-// report, so "available after payment" would be a false statement while
-// MCP_CHECK_FREE_MODE is on.
-const RECHECK_WINDOW_PHRASE = MCP_CHECK_FREE_MODE
-  ? "available for a limited window"
-  : "available for a limited window after payment";
+const RECHECK_WINDOW_PHRASE = "available for a limited window";
 
 export const MCP_SPEC_VERIFIED_DATE = "2026-08-14";
 

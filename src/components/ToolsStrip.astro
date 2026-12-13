@@ -3,17 +3,12 @@
 // previously invisible on the homepage (footer, one nav dropdown, and the
 // command palette only). Copy pulled straight from TOOLS in config.ts,
 // never retyped here.
-import { TOOLS, MCP_CHECK_FREE_MODE, type ToolSlug } from "../config";
+import { TOOLS, type ToolSlug } from "../config";
 
-// Presentational-only badge text, keyed off the same free/paid switch
-// config.ts already exposes (MCP_CHECK_FREE_MODE) — not a second source
-// of truth, just how that one boolean is worded on this card.
 const BADGES: Record<ToolSlug, string> = {
   "ai-token-counter": "Free · in-browser",
   "llm-pricing-calculator": "Free · in-browser",
-  "mcp-compatibility-checker": MCP_CHECK_FREE_MODE
-    ? "Free for now"
-    : "Paid diagnostic",
+  "mcp-compatibility-checker": "Free · live audit",
 };
 ---
 

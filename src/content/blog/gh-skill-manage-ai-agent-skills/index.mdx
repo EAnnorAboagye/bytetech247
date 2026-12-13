@@ -92,12 +92,12 @@ gh skill publish --dry-run
 
 `gh skill search` runs against the GitHub Code Search API, matching your query against a skill's name and description inside `SKILL.md` files; add `--owner <name>` to scope results to one organization. `gh skill preview` fetches and renders a skill's `SKILL.md` without installing anything, useful for reading what a skill actually does before it touches your agent's config. `gh skill update` compares each installed skill's local tree SHA, stored in its own frontmatter, against the remote repository, and skips anything installed with `--pin` unless you also pass `--unpin`. `gh skill publish` checks a local skill's frontmatter and naming against the Agent Skills spec before creating a GitHub release; `--fix` autocorrects what it can, stripping install metadata, for example, without publishing.
 
-Pinning matters most for CI and provisioning scripts, where a moving tag could resolve to a different commit between runs. Covering when to reach for a tag versus a commit SHA is its own topic; for reproducible CI installs, see [gh skill --pin: Tag vs Commit SHA, Which to Use](/dev-tools/gh-skill-pin-tag-vs-commit-sha).
+Pinning matters most for CI and provisioning scripts, where a moving tag could resolve to a different commit between runs. Covering when to reach for a tag versus a commit SHA is its own topic; for reproducible CI installs, see [gh skill --pin: Tag vs Commit SHA, Which to Use](/dev-tools/gh-skill-pin-tag-vs-commit-sha/).
 
 ## Where this fits in GitHub CLI's 2026 agent push
 
-`gh skill` is one of ten changes covered in [GitHub CLI's 2026 agent-era expansion](/dev-tools/github-cli-2026-agent-era-expansion), the wider wave that also added `gh discussion`, sub-issue management, and `gh agent-task` between April and July 2026.
+`gh skill` is one of ten changes covered in [GitHub CLI's 2026 agent-era expansion](/dev-tools/github-cli-2026-agent-era-expansion/), the wider wave that also added `gh discussion`, sub-issue management, and `gh agent-task` between April and July 2026.
 
 Reach for `gh skill install` the next time you're setting up a new machine or onboarding a teammate onto an agent your team already standardized on. It replaces a clone-and-copy step that used to look different for every agent with one command that stays the same across all of them. Skip it for a one-off skill you're only testing locally; a plain `git clone` into the right folder is still less typing than learning five new subcommands for something you'll delete in an hour.
 
-Browse more posts like this in the [Dev Tools](/dev-tools) archive.
+Browse more posts like this in the [Dev Tools](/dev-tools/) archive.
