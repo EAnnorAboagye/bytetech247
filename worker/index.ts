@@ -397,10 +397,7 @@ export default {
   },
 };
 
-function maybeApplyCsp(
-  response: Response,
-  nonce: string | null,
-): Response {
+function maybeApplyCsp(response: Response, nonce: string | null): Response {
   return nonce ? applyCsp(response, nonce) : response;
 }
 

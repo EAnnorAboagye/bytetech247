@@ -2,6 +2,8 @@
 
 The Worker is named `bytetech247`. `wrangler.toml` sets `workers_dev = false`, so **`bytetech247.workers.dev` is not published**. The only public entry is the custom domain `bytetech247.com`, bound under Workers → Domains & Routes.
 
+If you connected GitHub under **Settings → Builds**, also read [`cloudflare-workers-builds.md`](./cloudflare-workers-builds.md) for build/deploy commands and how to avoid double deploys with GitHub Actions.
+
 If `dig bytetech247.com A` (or AAAA/CNAME) returns nothing while NS still points at Cloudflare, the Worker can be healthy and the site still unreachable. Fix that with the steps below.
 
 ## 1. Confirm the Worker exists
@@ -21,10 +23,10 @@ If `dig bytetech247.com A` (or AAAA/CNAME) returns nothing while NS still points
 
 In **Websites** → `bytetech247.com` → **DNS** → **Records**, you should see something like:
 
-| Type | Name | Content / target | Proxy |
-| --- | --- | --- | --- |
-| AAAA or CNAME | `@` | Worker target Cloudflare created | Proxied (orange cloud) |
-| CNAME (optional) | `www` | `bytetech247.com` or Worker target | Proxied |
+| Type             | Name  | Content / target                   | Proxy                  |
+| ---------------- | ----- | ---------------------------------- | ---------------------- |
+| AAAA or CNAME    | `@`   | Worker target Cloudflare created   | Proxied (orange cloud) |
+| CNAME (optional) | `www` | `bytetech247.com` or Worker target | Proxied                |
 
 Check from your machine:
 
