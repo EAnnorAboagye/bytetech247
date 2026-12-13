@@ -12,12 +12,12 @@ Do **not** create a **Pages** project for this repo. Deploy target is a **Worker
 
 ## Build settings (copy/paste)
 
-| Setting | Value |
-| --- | --- |
-| Root directory | *(empty — repo root)* |
-| Build command | `npm ci && NODE_OPTIONS=--max-old-space-size=6144 npm run build` |
-| Deploy command | `npx wrangler deploy` |
-| Preview command | `npx wrangler versions upload` *(or default preview)* |
+| Setting         | Value                                                            |
+| --------------- | ---------------------------------------------------------------- |
+| Root directory  | _(empty — repo root)_                                            |
+| Build command   | `npm ci && NODE_OPTIONS=--max-old-space-size=6144 npm run build` |
+| Deploy command  | `npx wrangler deploy`                                            |
+| Preview command | `npx wrangler versions upload` _(or default preview)_            |
 
 `npm run build` runs `astro build` and Pagefind (`package.json`). The deploy step uploads `./dist` via the `[assets]` binding.
 
@@ -32,12 +32,12 @@ Do **not** create a **Pages** project for this repo. Deploy target is a **Worker
 
 Set on Worker **bytetech247** (not in git):
 
-| Secret | Required |
-| --- | --- |
-| `CSP_NONCE_SECRET` | Strongly recommended (CSP nonces; site still serves without it after PR #24) |
-| `LEMON_SQUEEZY_API_KEY` | If MCP paid checkout is enabled |
-| `LEMON_SQUEEZY_WEBHOOK_SECRET` | If using Lemon webhooks |
-| `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | Only for `/admin` Decap CMS |
+| Secret                                                  | Required                                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `CSP_NONCE_SECRET`                                      | Strongly recommended (CSP nonces; site still serves without it after PR #24) |
+| `LEMON_SQUEEZY_API_KEY`                                 | If MCP paid checkout is enabled                                              |
+| `LEMON_SQUEEZY_WEBHOOK_SECRET`                          | If using Lemon webhooks                                                      |
+| `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | Only for `/admin` Decap CMS                                                  |
 
 Plain vars already in `wrangler.toml`: `LEMON_SQUEEZY_STORE_ID`, `LEMON_SQUEEZY_VARIANT_ID`.
 
