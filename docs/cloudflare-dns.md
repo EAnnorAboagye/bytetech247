@@ -45,14 +45,9 @@ After the domain resolves, confirm secrets (Dashboard → Worker → Settings �
 
 ```sh
 npx wrangler secret put CSP_NONCE_SECRET
-npx wrangler secret put LEMON_SQUEEZY_API_KEY
-npx wrangler secret put LEMON_SQUEEZY_WEBHOOK_SECRET
-# Optional — only if using /admin Decap CMS login
-npx wrangler secret put GITHUB_OAUTH_CLIENT_ID
-npx wrangler secret put GITHUB_OAUTH_CLIENT_SECRET
 ```
 
-`GET /api/health` reports which of these are set as booleans (never values).
+`GET /api/health` reports whether `CSP_NONCE_SECRET` is set as a boolean (never the value).
 
 ## 5. Do not flip `workers_dev` back on casually
 

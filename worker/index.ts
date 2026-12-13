@@ -9,13 +9,12 @@
 // backend" model: article content is always static HTML from `env.ASSETS`,
 // never rendered per-request.
 
-import { CATEGORY_SLUGS, MCP_CHECK_FREE_MODE, siteConfig } from "../src/config";
+import { CATEGORY_SLUGS, siteConfig } from "../src/config";
 import {
   classifyCompatibility,
   type CompatibilityReport,
 } from "../src/lib/mcp-compatibility-data";
 import { probeMcpServer } from "./lib/mcp-probe";
-import { createCheckout, verifyWebhookSignature } from "./lib/lemon-squeezy";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -27,19 +26,6 @@ export interface Env {
   // falls through to serving ASSETS without a nonce CSP (build-spec.md
   // cross-cutting rule — Worker/KV hiccups must not kill article HTML).
   CSP_NONCE_SECRET?: string;
-  // MCP Compatibility Checker payment integration (worker/lib/lemon-squeezy.ts).
-  // API key + webhook secret are real secrets (`wrangler secret put`); store/
-  // variant IDs are plain [vars] in wrangler.toml — they identify which
-  // product to check out, not sensitive on their own.
-  LEMON_SQUEEZY_API_KEY: string;
-  LEMON_SQUEEZY_WEBHOOK_SECRET: string;
-  LEMON_SQUEEZY_STORE_ID: string;
-  LEMON_SQUEEZY_VARIANT_ID: string;
-  // Decap CMS GitHub login. Client id is public; secret is
-  // `wrangler secret put GITHUB_OAUTH_CLIENT_SECRET`. Empty until set,
-  // in which case /admin shows a setup message instead of a broken login.
-  GITHUB_OAUTH_CLIENT_ID?: string;
-  GITHUB_OAUTH_CLIENT_SECRET?: string;
 }
 
 // A real per-request-unique CSP nonce would need every HTML response
@@ -240,26 +226,12 @@ export default {
       return handleHealth(env);
     }
 
-    if (url.pathname === "/api/auth" && request.method === "GET") {
-      return handleCmsAuth(request, env);
-    }
-    if (url.pathname === "/api/auth/callback" && request.method === "GET") {
-      return handleCmsAuthCallback(request, env);
-    }
-
     if (url.pathname === "/api/counter" && request.method === "POST") {
       return handleCounter(request, env);
     }
 
     if (url.pathname === "/api/mcp-check/start" && request.method === "POST") {
       return handleMcpCheckStart(request, env);
-    }
-
-    if (
-      url.pathname === "/api/lemon-squeezy-webhook" &&
-      request.method === "POST"
-    ) {
-      return handleLemonSqueezyWebhook(request, env);
     }
 
     if (url.pathname === "/api/mcp-check/status" && request.method === "GET") {
@@ -417,11 +389,6 @@ export function handleHealth(env: Env): Response {
     assets: Boolean(env.ASSETS),
     secrets: {
       cspNonce: Boolean(env.CSP_NONCE_SECRET),
-      lemonApi: Boolean(env.LEMON_SQUEEZY_API_KEY),
-      lemonWebhook: Boolean(env.LEMON_SQUEEZY_WEBHOOK_SECRET),
-      githubOauth: Boolean(
-        env.GITHUB_OAUTH_CLIENT_ID && env.GITHUB_OAUTH_CLIENT_SECRET,
-      ),
     },
   };
   return new Response(JSON.stringify(body), {
@@ -471,9 +438,8 @@ const RATE_LIMIT_MAX_REQUESTS = 20;
  *
  * `maxRequests`/`keyPrefix` default to the original counter-endpoint
  * values so the existing call site is unaffected; `/api/mcp-check/start`
- * passes a much lower ceiling under its own key prefix, since that
- * endpoint creates a real Lemon Squeezy checkout session per call — the
- * one dynamic route on this site that costs real money to abuse.
+ * passes a lower ceiling under its own key prefix because each call
+ * triggers outbound probes against a user-supplied URL.
  */
 export async function isRateLimited(
   env: Env,
@@ -544,40 +510,29 @@ async function handleCounter(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
-// MCP Compatibility Checker — payment-gated live probe (currently running
-// free, see MCP_CHECK_FREE_MODE in src/config.ts — the state machine below
-// is unchanged either way, only how a record reaches "paid" differs).
-// Three routes, one SESSION_KV record per attempt keyed `mcpcheck:{token}`,
-// moving through exactly three states: "pending" (checkout created, webhook
-// not yet received) -> "paid" (webhook confirmed, or the free-mode bypass
-// ran, probe not yet run) -> "done" (probe ran once, result cached). See
-// the plan file for the full flow diagram and the accepted, documented
-// low-severity race at the paid->done transition (two near-simultaneous
-// status requests for the same token could both observe "paid" and run the
-// probe twice — in paid mode, money has already changed hands by that
-// point either way, so this is a wasted duplicate fetch, not a security or
-// billing bug; in free mode it's simply a wasted duplicate fetch).
+// MCP Compatibility Checker — free live probe. Two routes start/status
+// (plus recheck), one SESSION_KV record per attempt keyed
+// `mcpcheck:{token}`, moving "ready" (probe not yet run) -> "done"
+// (probe ran, result cached). A bounded re-check window lets the reader
+// confirm a fix without starting over. Two near-simultaneous status
+// requests for the same ready token can both run the probe — a wasted
+// duplicate fetch, not a billing issue.
 
 const MCP_CHECK_KEY_PREFIX = "mcpcheck:";
-// A paid check isn't single-use anymore in the sense of "one probe ever" —
-// the reader gets a bounded re-check window (see RECHECK_WINDOW_MS) to
-// confirm a fix without paying twice. The KV TTL has to outlive that whole
-// window, not just the original checkout+poll cycle, so it's set from the
-// window itself with a small buffer rather than a separately-chosen number
-// that could quietly fall short of it.
 const RECHECK_WINDOW_HOURS = 60;
 const RECHECK_WINDOW_MS = RECHECK_WINDOW_HOURS * 60 * 60 * 1000;
 const MCP_CHECK_TTL_SECONDS = Math.ceil(RECHECK_WINDOW_MS / 1000) + 3600;
-// Far tighter than the counter endpoint's default 20/60s — this is the
-// only route on the site that creates a real, billable Lemon Squeezy
-// checkout session per call.
+// Tighter than the counter endpoint's default — each start leads to
+// outbound probes against a user-supplied URL.
 const MCP_START_RATE_LIMIT_MAX = 5;
 
 interface McpCheckRecord {
   url: string;
-  status: "pending" | "paid" | "done";
+  // "paid" is kept as a legacy synonym for "ready" so older KV records
+  // from the removed Lemon Squeezy checkout path still poll correctly.
+  status: "ready" | "paid" | "done";
   result?: CompatibilityReport;
-  /** Epoch ms — set once payment is confirmed; a re-check is allowed until this time. */
+  /** Epoch ms — re-check is allowed until this time. */
   recheckAvailableUntil?: number;
 }
 
@@ -629,131 +584,23 @@ async function handleMcpCheckStart(
   const token = crypto.randomUUID();
   const redirectUrl = `${siteConfig.url}/tools/mcp-compatibility-checker/result/?token=${token}`;
 
-  // MCP_CHECK_FREE_MODE (src/config.ts): skips createCheckout() entirely and
-  // writes the record straight to "paid" — the exact same shape
-  // handleLemonSqueezyWebhook writes on a real confirmed order (status +
-  // recheckAvailableUntil together) — so handleMcpCheckStatus's existing
-  // "paid" branch runs the probe exactly the way it does for a real
-  // payment. That function has no idea (and doesn't need to know) whether a
-  // record reached "paid" via a webhook or via this bypass; it's the same
-  // bytes in KV either way. Reusing the `checkoutUrl` response key means
-  // McpCompatibilityCheckerWidget.astro's `window.location.href =
-  // data.checkoutUrl` needs zero changes — it navigates straight to the
-  // result page instead of to Lemon Squeezy, and everything downstream is
-  // the untouched, already-working paid-flow code path.
-  if (MCP_CHECK_FREE_MODE) {
-    const record: McpCheckRecord = {
-      url: targetUrl,
-      status: "paid",
-      recheckAvailableUntil: Date.now() + RECHECK_WINDOW_MS,
-    };
-    await env.SESSION_KV.put(
-      `${MCP_CHECK_KEY_PREFIX}${token}`,
-      JSON.stringify(record),
-      { expirationTtl: MCP_CHECK_TTL_SECONDS },
-    );
-    return new Response(JSON.stringify({ checkoutUrl: redirectUrl }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  const record: McpCheckRecord = { url: targetUrl, status: "pending" };
+  const record: McpCheckRecord = {
+    url: targetUrl,
+    status: "ready",
+    recheckAvailableUntil: Date.now() + RECHECK_WINDOW_MS,
+  };
   await env.SESSION_KV.put(
     `${MCP_CHECK_KEY_PREFIX}${token}`,
     JSON.stringify(record),
     { expirationTtl: MCP_CHECK_TTL_SECONDS },
   );
-
-  const checkoutResult = await createCheckout(
-    {
-      apiKey: env.LEMON_SQUEEZY_API_KEY,
-      storeId: env.LEMON_SQUEEZY_STORE_ID,
-      variantId: env.LEMON_SQUEEZY_VARIANT_ID,
-    },
-    { token, redirectUrl },
-  );
-
-  if ("error" in checkoutResult) {
-    return new Response(checkoutResult.error, { status: 502 });
-  }
-
-  return new Response(
-    JSON.stringify({ checkoutUrl: checkoutResult.checkoutUrl }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  );
-}
-
-/**
- * Lemon Squeezy webhook receiver. Deliberately does NOT go through
- * isAllowedOrigin()/isRateLimited() — the caller is Lemon Squeezy's own
- * servers, not a browser on this site, so an Origin check would either
- * reject legitimate calls or (since no Origin header is sent) pass
- * everything through anyway. The HMAC signature check below is the real
- * authentication mechanism here, and it alone is sufficient: an attacker
- * without the webhook secret cannot produce a valid signature no matter
- * how many requests they send.
- */
-async function handleLemonSqueezyWebhook(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const rawBody = await request.text();
-  const signature = request.headers.get("X-Signature");
-  const valid = await verifyWebhookSignature(
-    rawBody,
-    signature,
-    env.LEMON_SQUEEZY_WEBHOOK_SECRET,
-  );
-  if (!valid) {
-    return new Response("Invalid signature", { status: 401 });
-  }
-
-  // Only order_created moves a record from "pending" to "paid" — this
-  // product is a one-time purchase, not a subscription, so no other Lemon
-  // Squeezy event type is relevant here.
-  if (request.headers.get("X-Event-Name") !== "order_created") {
-    return new Response(null, { status: 204 });
-  }
-
-  let payload: unknown;
-  try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    return new Response("Invalid JSON body", { status: 400 });
-  }
-
-  const token = (payload as { meta?: { custom_data?: { token?: unknown } } })
-    ?.meta?.custom_data?.token;
-  if (typeof token !== "string") {
-    return new Response("Missing custom_data.token", { status: 400 });
-  }
-
-  const key = `${MCP_CHECK_KEY_PREFIX}${token}`;
-  const existingRaw = await env.SESSION_KV.get(key);
-  if (!existingRaw) {
-    // Token already expired or never existed — not the webhook's fault;
-    // acknowledge rather than error so Lemon Squeezy doesn't retry
-    // indefinitely for a record that's simply gone.
-    return new Response(null, { status: 204 });
-  }
-
-  const existing = JSON.parse(existingRaw) as McpCheckRecord;
-  if (existing.status === "pending") {
-    // The re-check window starts from confirmed payment, not from whenever
-    // the reader happens to first view the result — those are usually
-    // seconds apart, but payment is the actual event being purchased.
-    const updated: McpCheckRecord = {
-      ...existing,
-      status: "paid",
-      recheckAvailableUntil: Date.now() + RECHECK_WINDOW_MS,
-    };
-    await env.SESSION_KV.put(key, JSON.stringify(updated), {
-      expirationTtl: MCP_CHECK_TTL_SECONDS,
-    });
-  }
-
-  return new Response(null, { status: 204 });
+  // `checkoutUrl` kept as the response key so the widget's existing
+  // `window.location.href = data.checkoutUrl` navigation still works —
+  // it always points at the result page for this free tool.
+  return new Response(JSON.stringify({ checkoutUrl: redirectUrl }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 async function handleMcpCheckStatus(
@@ -787,13 +634,6 @@ async function handleMcpCheckStatus(
 
   const record = JSON.parse(raw) as McpCheckRecord;
 
-  if (record.status === "pending") {
-    return new Response(JSON.stringify({ status: "pending" }), {
-      status: 202,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
   if (record.status === "done" && record.result) {
     return new Response(
       JSON.stringify({
@@ -806,10 +646,7 @@ async function handleMcpCheckStatus(
     );
   }
 
-  // record.status === "paid" — claim it (flip to "done") by writing the
-  // computed result back immediately after probing, so a same-token
-  // double-request only ever risks a duplicate outbound probe, never a
-  // duplicate charge or a free extra check (see the module comment above).
+  // status "ready" (or legacy "paid") — run the probe once and cache it.
   const probe = await probeMcpServer(record.url);
   const result = classifyCompatibility(probe);
   const updated: McpCheckRecord = { ...record, status: "done", result };
@@ -833,13 +670,9 @@ interface McpCheckRecheckPayload {
 }
 
 /**
- * Re-runs the live probe for an already-paid token, within the bounded
- * re-check window set at payment confirmation (RECHECK_WINDOW_HOURS) — the
- * fix for the original design's "pay again just to confirm your fix
- * worked" friction. Gated on an existing "done" record with a valid token
- * (unguessable, crypto.randomUUID()), so — unlike /api/mcp-check/start —
- * this can't be used to get a free first check; it can only re-run a probe
- * someone already paid for.
+ * Re-runs the live probe for an existing token within the bounded
+ * re-check window (RECHECK_WINDOW_HOURS). Gated on an existing "done"
+ * record with a valid token (unguessable, crypto.randomUUID()).
  */
 async function handleMcpCheckRecheck(
   request: Request,
@@ -910,82 +743,4 @@ async function handleMcpCheckRecheck(
     }),
     { status: 200, headers: { "Content-Type": "application/json" } },
   );
-}
-
-const CMS_OAUTH_SCOPE = "repo";
-
-function cmsSetupPage(message: string): Response {
-  const html = `<!doctype html><meta charset="utf-8"><title>CMS setup</title>
-<body style="font:16px/1.5 system-ui;max-width:40rem;margin:4rem auto;padding:0 1rem">
-<h1>CMS login is not configured yet</h1>
-<p>${message}</p>
-</body>`;
-  return new Response(html, {
-    status: 503,
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
-}
-
-function handleCmsAuth(request: Request, env: Env): Response {
-  if (!env.GITHUB_OAUTH_CLIENT_ID || !env.GITHUB_OAUTH_CLIENT_SECRET) {
-    return cmsSetupPage(
-      "Create a GitHub OAuth app with callback https://bytetech247.com/api/auth/callback, then set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET as Worker secrets.",
-    );
-  }
-  const url = new URL(request.url);
-  const target = new URL("https://github.com/login/oauth/authorize");
-  target.searchParams.set("client_id", env.GITHUB_OAUTH_CLIENT_ID);
-  target.searchParams.set("scope", CMS_OAUTH_SCOPE);
-  target.searchParams.set("redirect_uri", `${url.origin}/api/auth/callback`);
-  return Response.redirect(target.toString(), 302);
-}
-
-async function handleCmsAuthCallback(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  if (!env.GITHUB_OAUTH_CLIENT_ID || !env.GITHUB_OAUTH_CLIENT_SECRET) {
-    return cmsSetupPage("GitHub OAuth secrets are not set.");
-  }
-  const code = new URL(request.url).searchParams.get("code");
-  if (!code) return new Response("Missing code", { status: 400 });
-
-  const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({
-      client_id: env.GITHUB_OAUTH_CLIENT_ID,
-      client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
-      code,
-    }),
-  });
-  const token = (await tokenRes.json()) as {
-    access_token?: string;
-    error?: string;
-  };
-  if (!token.access_token) {
-    return new Response(token.error ?? "GitHub token exchange failed", {
-      status: 401,
-    });
-  }
-
-  const payload = JSON.stringify({
-    token: token.access_token,
-    provider: "github",
-  });
-  const html = `<!doctype html><meta charset="utf-8"><title>Authorizing</title>
-<script>
-(function () {
-  var msg = "authorization:github:success:" + ${JSON.stringify(payload)};
-  function receive(e) {
-    window.opener.postMessage(msg, e.origin);
-    window.removeEventListener("message", receive, false);
-  }
-  window.addEventListener("message", receive, false);
-  window.opener.postMessage("authorizing:github", "*");
-})();
-</script>`;
-  return new Response(html, {
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
 }

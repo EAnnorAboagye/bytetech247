@@ -32,14 +32,9 @@ Do **not** create a **Pages** project for this repo. Deploy target is a **Worker
 
 Set on Worker **bytetech247** (not in git):
 
-| Secret                                                  | Required                                                                     |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `CSP_NONCE_SECRET`                                      | Strongly recommended (CSP nonces; site still serves without it after PR #24) |
-| `LEMON_SQUEEZY_API_KEY`                                 | If MCP paid checkout is enabled                                              |
-| `LEMON_SQUEEZY_WEBHOOK_SECRET`                          | If using Lemon webhooks                                                      |
-| `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | Only for `/admin` Decap CMS                                                  |
-
-Plain vars already in `wrangler.toml`: `LEMON_SQUEEZY_STORE_ID`, `LEMON_SQUEEZY_VARIANT_ID`.
+| Secret             | Required                                                                     |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `CSP_NONCE_SECRET` | Strongly recommended (CSP nonces; site still serves without it after PR #24) |
 
 ## Avoid double deploys
 

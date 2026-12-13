@@ -7,10 +7,6 @@ describe("handleHealth", () => {
     const env = {
       ASSETS: {},
       CSP_NONCE_SECRET: "nonce-value-should-never-appear",
-      LEMON_SQUEEZY_API_KEY: "",
-      LEMON_SQUEEZY_WEBHOOK_SECRET: undefined,
-      GITHUB_OAUTH_CLIENT_ID: "oauth-client-id",
-      GITHUB_OAUTH_CLIENT_SECRET: "oauth-client-secret-value",
     } as unknown as Env;
 
     const response = handleHealth(env);
@@ -29,14 +25,9 @@ describe("handleHealth", () => {
     expect(body.assets).toBe(true);
     expect(body.secrets).toEqual({
       cspNonce: true,
-      lemonApi: false,
-      lemonWebhook: false,
-      githubOauth: true,
     });
-    // Never leak secret material in the JSON body.
     const raw = JSON.stringify(body);
     expect(raw).not.toContain("nonce-value-should-never-appear");
-    expect(raw).not.toContain("oauth-client-secret-value");
   });
 
   it("still returns ok when CSP secret is missing", async () => {
