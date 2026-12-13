@@ -22,8 +22,11 @@ export interface Env {
   COUNTERS_KV: KVNamespace;
   SESSION_KV: KVNamespace;
   // Set once via `wrangler secret put CSP_NONCE_SECRET` — never committed.
-  // See deriveNonce() below for what it's used for.
-  CSP_NONCE_SECRET: string;
+  // See deriveNonce() below for what it's used for. Optional at the type
+  // level so a missing secret cannot take the whole site down: fetch()
+  // falls through to serving ASSETS without a nonce CSP (build-spec.md
+  // cross-cutting rule — Worker/KV hiccups must not kill article HTML).
+  CSP_NONCE_SECRET?: string;
   // MCP Compatibility Checker payment integration (worker/lib/lemon-squeezy.ts).
   // API key + webhook secret are real secrets (`wrangler secret put`); store/
   // variant IDs are plain [vars] in wrangler.toml — they identify which
@@ -233,6 +236,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      return handleHealth(env);
+    }
+
     if (url.pathname === "/api/auth" && request.method === "GET") {
       return handleCmsAuth(request, env);
     }
@@ -267,8 +274,12 @@ export default {
     }
 
     // Computed once per request, reused at every HTML return point below
-    // so a single response never mixes two different nonce values.
-    const nonce = await deriveNonce(env.CSP_NONCE_SECRET);
+    // so a single response never mixes two different nonce values. When
+    // the secret is unset, skip CSP rewriting rather than crashing —
+    // articles must still load (see Env.CSP_NONCE_SECRET comment).
+    const nonce = env.CSP_NONCE_SECRET
+      ? await deriveNonce(env.CSP_NONCE_SECRET)
+      : null;
 
     // Not yet implemented — falling through to static assets is the
     // correct behavior for both until they're built, not an error:
@@ -373,7 +384,7 @@ export default {
       headers.set("Content-Signal", CONTENT_SIGNAL);
       const existingVary = headers.get("Vary");
       headers.set("Vary", existingVary ? `${existingVary}, Accept` : "Accept");
-      return applyCsp(
+      return maybeApplyCsp(
         new Response(response.body, {
           status: response.status,
           headers,
@@ -382,9 +393,48 @@ export default {
       );
     }
 
-    return applyCsp(response, nonce);
+    return maybeApplyCsp(response, nonce);
   },
 };
+
+function maybeApplyCsp(
+  response: Response,
+  nonce: string | null,
+): Response {
+  return nonce ? applyCsp(response, nonce) : response;
+}
+
+/**
+ * Liveness probe for the deployed Worker + custom-domain binding.
+ * Returns 200 whenever this fetch handler ran — useful after deploy to
+ * catch the failure mode where `wrangler deploy` succeeds but the public
+ * hostname has no DNS / Domains & Routes binding (bytetech247.com had
+ * Cloudflare NS with no A/AAAA/CNAME, and workers_dev=false, so the site
+ * was unreachable while CI still went green). Booleans only for secrets —
+ * never echo values.
+ */
+export function handleHealth(env: Env): Response {
+  const body = {
+    ok: true,
+    service: "bytetech247",
+    assets: Boolean(env.ASSETS),
+    secrets: {
+      cspNonce: Boolean(env.CSP_NONCE_SECRET),
+      lemonApi: Boolean(env.LEMON_SQUEEZY_API_KEY),
+      lemonWebhook: Boolean(env.LEMON_SQUEEZY_WEBHOOK_SECRET),
+      githubOauth: Boolean(
+        env.GITHUB_OAUTH_CLIENT_ID && env.GITHUB_OAUTH_CLIENT_SECRET,
+      ),
+    },
+  };
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
 
 interface CounterPayload {
   slug?: string;

@@ -29,7 +29,7 @@ Every page emits site-wide `WebSite`/`Organization` JSON-LD (`src/lib/json-ld.ts
 
 ## Deployment
 
-Single Cloudflare Worker, `bytetech247`, static assets binding from `dist/`. Not Cloudflare Pages — see `build-spec.md` §11 for why a `*.workers.dev` domain requires a standalone Worker. See `wrangler.toml` and Phase 11.
+Single Cloudflare Worker, `bytetech247`, static assets binding from `dist/`. Not Cloudflare Pages. Public URL is the custom domain `https://bytetech247.com` (`workers_dev = false` in `wrangler.toml`). DNS / Domains & Routes steps: [`docs/cloudflare-dns.md`](./docs/cloudflare-dns.md). See Phase 11 in `build-spec.md`.
 
 ## Where to look for more detail
 

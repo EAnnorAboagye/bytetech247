@@ -39,11 +39,14 @@ CI (`.github/workflows/ci.yml`) runs lint, format check, `astro check`, unit tes
 
 ## Deployment
 
-The site deploys as a single native Cloudflare Worker named `bytetech247`, live at `bytetech247.workers.dev` — **not** Cloudflare Pages (only a standalone Worker can be issued a `*.workers.dev` domain). `wrangler.toml` binds the built `dist/` folder as the Worker's static assets. See `build-spec.md` Phase 11 and `wrangler.toml` for the full deploy setup, including the KV-backed counters and OG-image route.
+The site deploys as a single native Cloudflare Worker named `bytetech247`, live at **`https://bytetech247.com`** — **not** Cloudflare Pages. `wrangler.toml` sets `workers_dev = false` so the Worker is not also published at `*.workers.dev` (avoids a duplicate unbranded copy). The custom domain must be attached under Workers → Domains & Routes; step-by-step DNS fix: [`docs/cloudflare-dns.md`](./docs/cloudflare-dns.md).
+
+`wrangler.toml` binds the built `dist/` folder as the Worker's static assets. See `build-spec.md` Phase 11 for the full deploy setup (KV counters, MCP routes, CSP). After deploy, CI hits `GET /api/health` on the public URL so a missing DNS binding fails the job.
 
 ```sh
 npm run build
 npx wrangler deploy
+curl -fsS https://bytetech247.com/api/health
 ```
 
 ## Project structure
